@@ -1,0 +1,94 @@
+.gauge {
+  width: 100%;
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 12px;
+}
+
+.readoutLabel {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+.readoutValue {
+  font-size: 15px;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.readoutValue span {
+  color: var(--color-text-faint);
+}
+
+.track {
+  position: relative;
+  height: 34px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.tick {
+  flex: 1;
+  border-right: 1px solid var(--color-border);
+  height: 100%;
+}
+
+.tick:last-child {
+  border-right: none;
+}
+
+.tick::after {
+  content: "";
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, var(--color-accent-dim), var(--color-accent));
+  transition: width 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  width: 0%;
+}
+
+.fill.warn {
+  background: linear-gradient(90deg, #8a5a12, var(--color-warn));
+}
+
+.needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--color-text);
+  transform: translateX(-1px);
+  transition: left 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.markers {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.marker {
+  font-size: 10px;
+  color: var(--color-text-faint);
+  letter-spacing: 0.02em;
+}

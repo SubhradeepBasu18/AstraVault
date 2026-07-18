@@ -1,0 +1,39 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-text);
+}
+
+.mark {
+  color: var(--color-text-muted);
+  flex: none;
+}
+
+.md .mark {
+  width: 24px;
+  height: 24px;
+}
+
+.sm .mark {
+  width: 20px;
+  height: 20px;
+}
+
+.word {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.md .word {
+  font-size: 18px;
+}
+
+.sm .word {
+  font-size: 15px;
+}
+
+.accent {
+  color: var(--color-accent);
+}
