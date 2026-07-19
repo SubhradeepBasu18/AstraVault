@@ -2,13 +2,15 @@
 
 import { useMemo, useState, useEffect, useRef } from "react";
 import styles from "./page.module.css";
-import AppShell from "../../components/AppShell";
-import StorageGauge from "../../components/StorageGauge";
-import UploadModal from "../../components/UploadModal";
+import AppShell from "@/components/AppShell";
+import StorageGauge from "@/components/StorageGauge";
+import UploadModal from "@/components/UploadModal";
 import AuthModal from "@/components/AuthModal";
 import { useUser } from "@clerk/nextjs";
 import NextTopLoader from 'nextjs-toploader';
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ShareDialog from "@/components/ShareDialog";
+import RenameDialog from "@/components/RenameDialog";
 
 const TOTAL_STORAGE_GB = 15;
 
@@ -127,6 +129,7 @@ export default function FilesPage() {
 
     const [pendingDelete, setPendingDelete] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [toast, setToast] = useState(null)
 
     const menuRefs = useRef({});
 
@@ -134,6 +137,13 @@ export default function FilesPage() {
     const [previewFile, setPreviewFile] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
     const [previewError, setPreviewError] = useState(false);
+
+    // Share dialog state
+    const [shareDialog, setShareDialog] = useState(null); // { fileId, fileName }
+    const [sharingLink, setSharingLink] = useState(false);
+
+    const [renameDialog, setRenameDialog] = useState(null);
+    const [renaming, setRenaming] = useState(false);
 
     // Only re-renders if files are changed
     const usedGB = useMemo(
@@ -220,7 +230,7 @@ export default function FilesPage() {
 
         document.addEventListener("mousedown", handleClickOutside);
 
-        return () =>  document.removeEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
 
     }, [user, menuOpen]);
 
@@ -275,10 +285,104 @@ export default function FilesPage() {
         }
     };
 
-    const handleRename = (fileId, e) => {
+    const confirmRename = async (newName) => {
+        if (!renameDialog) return;
+
+        try {
+            setRenaming(true);
+
+            const res = await fetch(
+                `/api/files/${renameDialog.fileId}/rename`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        newfilename: newName,
+                    }),
+                }
+            );
+
+            const data = await res.json();
+
+            if (!data.success) {
+                throw new Error(data.message);
+            }
+
+            await fetchFiles();
+
+            setRenameDialog(null);
+
+        } catch (error) {
+            console.error("Rename failed:", error);
+        } finally {
+            setRenaming(false);
+        }
+    };
+
+    const handleRename = (file, e) => {
         e.stopPropagation();
-        // Implement rename logic here
+
+        setRenameDialog({
+            fileId: file.id,
+            fileName: file.name,
+        });
+
         setMenuOpen(null);
+    };
+
+    // Opens the share dialog for a file instead of creating the link
+    // immediately — link options (accessibility / expiry / active) are
+    // chosen there before we hit the API.
+    const openShareDialog = (file, e) => {
+        e.stopPropagation();
+        setShareDialog({ fileId: file.id, fileName: file.name });
+        setMenuOpen(null);
+    };
+
+    const handleCreateShare = async ({ accessibility, expiresAt, active }) => {
+        if (!shareDialog) return;
+
+        setSharingLink(true);
+
+        try {
+            const res = await fetch("/api/share/create", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    fileId: shareDialog.fileId,
+                    accessibility,
+                    expiresAt,
+                    active
+                })
+            });
+
+            const response = await res.json();
+
+            if (!response.success) {
+                throw new Error(response.message);
+            }
+
+            await navigator.clipboard.writeText(response.url);
+
+            setToast({
+                message: `Link copied to clipboard`,
+            });
+
+            setShareDialog(null);
+        } catch (error) {
+            console.error("Share error:", error);
+            setToast({
+                message: `Couldn't create share link`,
+            });
+        } finally {
+            setSharingLink(false);
+        }
+
+        setTimeout(() => setToast(null), 3600);
     };
 
     if (!isLoaded) {
@@ -428,7 +532,7 @@ export default function FilesPage() {
                         <span className={`${styles.cell} mono`}>{formatSize(f.sizeMB)}</span>
                         <span className={`${styles.cell} ${styles.hideSm}`}>{f.folder}</span>
                         <span className={`${styles.cell} ${styles.hideSm} mono`}>{f.modified}</span>
-                        <div 
+                        <div
                             className={styles.menuWrap}
                             ref={(el) => (menuRefs.current[f.id] = el)}>
                             <button
@@ -453,7 +557,10 @@ export default function FilesPage() {
                                     <button onClick={(e) => handleDownload(f.id, e)}>
                                         Download
                                     </button>
-                                    <button onClick={(e) => handleRename(f.id, e)}>
+                                    <button onClick={(e) => openShareDialog(f, e)}>
+                                        Share
+                                    </button>
+                                    <button onClick={(e) => handleRename(f, e)}>
                                         Rename
                                     </button>
                                     <button
@@ -527,7 +634,7 @@ export default function FilesPage() {
                             </div>
                         )}
 
-                        
+
                     </div>
                 </div>
             )}
@@ -545,6 +652,31 @@ export default function FilesPage() {
                     onConfirm={confirmDelete}
                     onCancel={() => setPendingDelete(null)}
                 />
+            )}
+
+            {renameDialog && (
+                <RenameDialog
+                    fileName={renameDialog.fileName}
+                    loading={renaming}
+                    onCancel={() => setRenameDialog(null)}
+                    onConfirm={confirmRename}
+                />
+            )}
+
+            {shareDialog && (
+                <ShareDialog
+                    fileName={shareDialog.fileName}
+                    loading={sharingLink}
+                    onCancel={() => setShareDialog(null)}
+                    onConfirm={handleCreateShare}
+                />
+            )}
+
+            {toast && (
+                <div className={styles.toast}>
+                    {toast.message}
+                    <button onClick={() => setToast(null)}>Dismiss</button>
+                </div>
             )}
         </AppShell>
     );
