@@ -24,10 +24,10 @@ const UserSchema = new mongoose.Schema({
         default:0
     },
 
-    storageLimit:{
-        type:Number,
-        default:5*1024*1024*1024
-    },
+    // storageLimit:{
+    //     type:Number,
+    //     default:5*1024*1024*1024
+    // },
 
 }, {timestamps: true});
 

@@ -12,7 +12,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import ShareDialog from "@/components/ShareDialog";
 import RenameDialog from "@/components/RenameDialog";
 
-const TOTAL_STORAGE_GB = 15;
+// const TOTAL_STORAGE_GB = 15;
 
 const TYPE_ICONS = {
     PDF: (
@@ -145,6 +145,9 @@ export default function FilesPage() {
     const [renameDialog, setRenameDialog] = useState(null);
     const [renaming, setRenaming] = useState(false);
 
+    const [totalGB, setTotalGB] = useState(0);
+    const [currentPlan, setCurrentPlan] = useState(null);
+
     // Only re-renders if files are changed
     const usedGB = useMemo(
         () => files.reduce((sum, f) => sum + f.sizeMB, 0) / 1024,
@@ -214,9 +217,29 @@ export default function FilesPage() {
         }
     };
 
+    const fetchProfile = async() => {
+        try {
+            
+            const res = await fetch("/api/profile")
+            if(!res.ok){
+                throw new Error("Failed to fetch profile")
+            }
+
+            const response = await res.json();
+            console.log(response);
+            
+            setTotalGB(response.data.subscription.subscriptionId.storageLimit.value)
+            setCurrentPlan(response.data.subscription.subscriptionId.subscriptionPlan)
+
+        } catch (error) {
+            console.error("Fetching profile failed:", error);
+        }
+    }
+
     useEffect(() => {
         if (user) {
             fetchFiles();
+            fetchProfile();
         }
 
         const handleClickOutside = (e) => {
@@ -427,12 +450,15 @@ export default function FilesPage() {
                 name: user.fullName || "User",
                 email: user.primaryEmailAddress?.emailAddress || "",
                 usedGB,
-                totalGB: TOTAL_STORAGE_GB
+                totalGB: totalGB
             }}
         >
             <div className={styles.head}>
                 <div>
-                    <h1 className={styles.h1}>Files</h1>
+                    <div className={styles.titleRow}>
+                        <h1 className={styles.h1}>Files</h1>
+                        <span className={styles.planTag}>{currentPlan}</span>
+                    </div>
                     <p className={styles.sub}>
                         {files.length} files across {new Set(files.map((f) => f.folder)).size} folders
                     </p>
@@ -441,7 +467,7 @@ export default function FilesPage() {
 
             <div className={styles.summaryRow}>
                 <div className={styles.summaryCell}>
-                    <StorageGauge usedGB={usedGB} totalGB={TOTAL_STORAGE_GB} label="Storage used" ticks={12} />
+                    <StorageGauge usedGB={usedGB} totalGB={totalGB} label="Storage used" ticks={12} />
                 </div>
                 <div className={styles.summaryCell}>
                     <div className={styles.summaryLabel}>Total files</div>

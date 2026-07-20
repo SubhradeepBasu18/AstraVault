@@ -12,9 +12,6 @@ export async function GET(){
     // Take clerk userId
     const {userId} = await auth()
 
-    console.log(userId);
-    
-
     if(!userId){
         return NextResponse.json({
             succes: false,
