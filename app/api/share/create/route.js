@@ -70,7 +70,7 @@ export async function POST(req){
 
         // Return the old one
         if(shareLink){
-            const shareURL = `${process.env.APP_URL}/api/share/${shareLink.token}`;
+            const shareURL = `${process.env.APP_URL}/share/${shareLink.token}`;
             return NextResponse.json({
                 success: true,
                 message: "URL Generated",
