@@ -7,50 +7,50 @@ import NextTopLoader from "nextjs-toploader";
 import { useUser } from "@clerk/nextjs";
 
 
-const plans = [
-    {
-        name: "FREE",
-        displayName: "Free",
-        storage: "5 GB",
-        price: "$0",
-        features: [
-            "File preview",
-            "Download files",
-            "Basic sharing"
-        ]
-    },
-    {
-        name: "PLUS",
-        displayName: "Plus",
-        storage: "200 GB",
-        price: "$4.99",
-        features: [
-            "Advanced sharing",
-            "Trash recovery",
-            "Priority uploads"
-        ]
-    },
-    {
-        name: "PRO",
-        displayName: "Pro",
-        storage: "2 TB",
-        price: "$14.99",
-        features: [
-            "Advanced permissions",
-            "Priority support",
-            "Unlimited sharing"
-        ]
-    }
-];
+// const plans = [
+//     {
+//         name: "FREE",
+//         displayName: "Free",
+//         storage: "5 GB",
+//         price: "$0",
+//         features: [
+//             "File preview",
+//             "Download files",
+//             "Basic sharing"
+//         ]
+//     },
+//     {
+//         name: "PLUS",
+//         displayName: "Plus",
+//         storage: "200 GB",
+//         price: "$4.99",
+//         features: [
+//             "Advanced sharing",
+//             "Trash recovery",
+//             "Priority uploads"
+//         ]
+//     },
+//     {
+//         name: "PRO",
+//         displayName: "Pro",
+//         storage: "2 TB",
+//         price: "$14.99",
+//         features: [
+//             "Advanced permissions",
+//             "Priority support",
+//             "Unlimited sharing"
+//         ]
+//     }
+// ];
 
 
-function formatStorage(bytes){
+function formatStorage(bytes) {
 
-    if(!bytes) return "0 GB";
+    if (!bytes) return "0 GB";
 
     const gb = bytes / (1024 * 1024 * 1024);
 
-    if(gb < 1){
+    if (gb < 1) {
         return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     }
 
@@ -59,36 +59,174 @@ function formatStorage(bytes){
 
 
 
-export default function UpgradePage(){
+
+export default function UpgradePage() {
 
     const { user, isLoaded } = useUser();
 
-    const [profile,setProfile] = useState(null);
-    const [loading,setLoading] = useState(true);
+    const [profile, setProfile] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    const [plans, setPlans] = useState([])
 
 
-    const fetchProfile = async()=>{
+    const loadRazorpay = () => {
 
-        try{
+        return new Promise((resolve) => {
+
+            const script = document.createElement("script");
+
+            script.src =
+                "https://checkout.razorpay.com/v1/checkout.js";
+
+
+            script.onload = () => resolve(true);
+
+            script.onerror = () => resolve(false);
+
+
+            document.body.appendChild(script);
+
+        });
+
+    };
+
+    const handleUpgrade = async (plan) => {
+
+
+        const loaded = await loadRazorpay();
+
+        if (!loaded) {
+            alert("Failed to load Razorpay");
+            return;
+        }
+
+        const res = await fetch(
+            "/api/payment/create-order",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    subscriptionId: plan._id
+                })
+            }
+        );
+
+        const data = await res.json();
+
+        console.log(" Data in handleUpgrade: ", data)
+
+        if (!data.success) {
+            alert(data.message);
+            return;
+        }
+
+        const options = {
+
+            key:
+                process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+
+            amount:
+                data.order.amount,
+
+            currency:
+                "INR",
+
+            name:
+                "AstraVault",
+
+            description:
+                `${plan.subscriptionPlan} Plan`,
+
+            order_id:
+                data.order.id,
+
+            handler:
+                async function (response) {
+
+                    const verify = await fetch(
+                        "/api/payment/verify",
+                        {
+                            method: "POST",
+
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+
+                            body: JSON.stringify(response)
+                        }
+                    );
+
+
+                    const result = await verify.json();
+                    console.log("Result: ", result)
+
+                    if (result.success) {
+                        alert(
+                            "Plan upgraded successfully"
+                        );
+
+                        fetchProfile();
+                    }
+                },
+
+            prefill: {
+                name: user.fullName,
+                email:
+                    user.primaryEmailAddress.emailAddress
+            }
+
+
+        };
+
+        const razorpay = new window.Razorpay(options);
+        razorpay.open();
+    }
+
+    const fetchPlans = async () => {
+
+        try {
+
+            const res = await fetch("/api/plans");
+
+            const data = await res.json();
+
+            console.log(data)
+
+            if (data.success) {
+                setPlans(data.plans);
+            }
+
+        } catch (error) {
+            console.log(error);
+        }
+
+    };
+
+    const fetchProfile = async () => {
+
+        try {
             const res = await fetch("/api/profile");
 
-            if(!res.ok){
+            if (!res.ok) {
                 throw new Error("Failed to fetch profile");
             }
 
             const response = await res.json();
             console.log(response.data);
-            
+
             setProfile(response.data);
 
-        }catch(error){
+        } catch (error) {
 
             console.error(
                 "Fetching profile failed:",
                 error
             );
 
-        }finally{
+        } finally {
 
             setLoading(false);
 
@@ -96,23 +234,16 @@ export default function UpgradePage(){
 
     };
 
-
-
-    useEffect(()=>{
-
-        if(user){
+    useEffect(() => {
+        if (user) {
             fetchProfile();
+            fetchPlans();
         }
+    }, [user]);
 
-    },[user]);
-
-
-
-    if(!isLoaded || loading){
+    if (!isLoaded || loading) {
         return <NextTopLoader />;
     }
-
-
 
     const subscription =
         profile?.subscription?.subscriptionId;
@@ -133,15 +264,15 @@ export default function UpgradePage(){
 
         <AppShell
             user={{
-                name:user?.fullName || "User",
-                email:user?.primaryEmailAddress?.emailAddress || "",
+                name: user?.fullName || "User",
+                email: user?.primaryEmailAddress?.emailAddress || "",
                 usedGB:
                     profile?.storageUsed
-                    ? profile.storageUsed/(1024*1024*1024)
-                    : 0,
+                        ? profile.storageUsed / (1024 * 1024 * 1024)
+                        : 0,
 
                 totalGB:
-                    currentStorage/(1024*1024*1024)
+                    currentStorage / (1024 * 1024 * 1024)
             }}
         >
 
@@ -199,17 +330,16 @@ export default function UpgradePage(){
 
             <div className={styles.plans}>
                 {
-                    plans.map(plan=>{
+                    plans.map(plan => {
                         const active =
-                            plan.name.toLowerCase() === currentPlan?.toLowerCase();
+                            plan.subscriptionPlan.toLowerCase() === currentPlan?.toLowerCase();
 
-                            return (
+                        return (
 
                             <div
-                                key={plan.name}
+                                key={plan.subscriptionPlan}
                                 className={
-                                    `${styles.card} ${
-                                        active
+                                    `${styles.card} ${active
                                         ? styles.active
                                         : ""
                                     }`
@@ -224,11 +354,12 @@ export default function UpgradePage(){
                                 }
 
                                 <h2>
-                                    {plan.displayName}
+                                    {plan.subscriptionPlan}
                                 </h2>
 
                                 <div className={styles.storageLimit}>
-                                    {plan.storage}
+                                    {plan.storageLimit.value}
+                                    {plan.storageLimit.unit}
                                 </div>
 
                                 <div className={styles.price}>
@@ -241,8 +372,8 @@ export default function UpgradePage(){
                                     }
                                 </div>
 
-                                <div className={styles.divider}/>
-                                <ul>
+                                <div className={styles.divider} />
+                                {/* <ul>
                                     {
                                         plan.features.map(feature=>(
                                             <li key={feature}>
@@ -253,16 +384,17 @@ export default function UpgradePage(){
                                             </li>
                                         ))
                                     }
-                                </ul>
+                                </ul> */}
 
                                 <button
                                     disabled={active}
                                     className={styles.button}
+                                    onClick={() => handleUpgrade(plan)}
                                 >
                                     {
                                         active
-                                        ? "Current Plan"
-                                        : "Upgrade"
+                                            ? "Current Plan"
+                                            : "Upgrade"
                                     }
 
                                 </button>

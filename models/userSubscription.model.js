@@ -17,7 +17,7 @@ const UserSubscriptionSchema = new mongoose.Schema({
 
     status:{
         type:String,
-        enum:["active","expired","cancelled"],
+        enum:["active","expired","cancelled","created"],
         default:"active"
     },
 
@@ -28,7 +28,10 @@ const UserSubscriptionSchema = new mongoose.Schema({
 
     expiresAt:{
         type:Date
-    }
+    },
+
+    razorpayOrderId:String,
+    razorpayPaymentId:String,
 
 },
 {
